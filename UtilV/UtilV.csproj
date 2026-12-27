@@ -5,7 +5,7 @@
         <AssemblyName>utilv</AssemblyName>
         <RootNamespace>UtilV</RootNamespace>
         <Version>1.0.0</Version>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <PublishAot>true</PublishAot>

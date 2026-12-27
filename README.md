@@ -108,4 +108,4 @@ UTILV_DIAG=/tmp/utilv.log utilv
 
 ## Built with
 
-[Avalonia](https://avaloniaui.net) on .NET 10, published ahead-of-time.
+[Avalonia](https://avaloniaui.net) on .NET 11, published ahead-of-time.
