@@ -49,8 +49,8 @@ Download the latest release from the
 the installer:
 
 ```bash
-tar xzf utilv-linux-x64.tar.gz
-cd utilv-linux-x64
+tar xzf utilv-*-linux-x64.tar.gz
+cd utilv-*-linux-x64
 ./install.sh
 ```
 

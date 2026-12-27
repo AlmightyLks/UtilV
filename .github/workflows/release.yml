@@ -1,0 +1,79 @@
+name: Release
+
+# Publishes a new patch version on every push: runs the tests, stamps the next
+# version, publishes a self-contained NativeAOT linux-x64 build, and attaches it
+# to a new GitHub release tagged with that version.
+#
+# Versioning: the highest version tag (e.g. 1.0.0) wins and its patch is bumped,
+# so pushes produce 1.0.1, 1.0.2, ... To cut a minor or major, push a tag such as
+# 1.1.0 or 2.0.0 and create its release by hand; CI continues patching from there.
+# To release only from main, change "on: push" to "on: push: branches: [main]".
+
+on:
+  push:
+
+# Serializes runs so two pushes cannot compute the same next version. A push that
+# arrives while a release is running replaces the queued one; its commits are
+# included in the next release anyway on a linear history.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history, tags decide the next version)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.x
+
+      - name: Install NativeAOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Test
+        run: dotnet test UtilV.slnx -c Release --nologo
+
+      - name: Compute the next version
+        id: version
+        run: |
+          latest=$(git tag --list '[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$latest" ]; then
+            latest=$(grep -m1 -oP '(?<=<Version>)[^<]+' UtilV/UtilV.csproj)
+          fi
+          IFS=. read -r major minor patch <<< "$latest"
+          next="$major.$minor.$(( ${patch:-0} + 1 ))"
+          echo "Bumping $latest -> $next"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Publish (self-contained NativeAOT)
+        run: |
+          dotnet publish UtilV/UtilV.csproj -c Release -r linux-x64 \
+            --self-contained true -o publish --nologo \
+            -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Pack the release tarball
+        run: |
+          version=${{ steps.version.outputs.version }}
+          dir="utilv-$version-linux-x64"
+          mkdir -p "$dir"
+          cp -a publish/. "$dir/"
+          tar czf "$dir.tar.gz" "$dir"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${{ steps.version.outputs.version }}
+          gh release create "$version" "utilv-$version-linux-x64.tar.gz" \
+            --title "$version" \
+            --generate-notes \
+            --target "$GITHUB_SHA"
